@@ -88,21 +88,11 @@ print("Running:", is_running)
 # 3. Zugriff auf spezifische CPU-Threads
 thread_id = client.q.cpu[0].pcpu[0].thread_id()
 print("CPU Thread ID:", thread_id)
-
 ```
-
----
-
 ## 🛠️ Mitwirken (Contributing)
 
 Pull Requests und Issues sind herzlich willkommen! Schau dir gerne die offenen Issues an oder reiche einen PR ein, um das ORM-Verhalten weiter auszubauen.
 
 ## 📄 Lizenz
 
-Veröffentlicht unter der [MIT License](https://www.google.com/search?q=LICENSE).
-
-```
-
-<FollowUp label="Möchtest du, dass ich dir eine passende `LICENSE`-Datei (MIT) oder eine `setup.py`/`pyproject.toml` für das Repository erstelle?" query="Erstelle mir eine pyproject.toml für das MCP2QMP-Projekt."/>
-
-```
+## Veröffentlicht unter der [MIT License](https://www.google.com/search?q=LICENSE).
