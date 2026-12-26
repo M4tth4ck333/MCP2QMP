@@ -1,13 +1,15 @@
 {
   "manifest_version": 3,
-  "name": "Preact Extension Demo",
-  "version": "1.0",
-  "description": "Eine Chrome Extension mit Preact und Manifest V3",
+  "name": "MCP2QMP Colab Bridge",
+  "version": "0.1.0",
+  "description": "Preact Chrome Extension für MCP2QMP Dunder-DSL und QEMU QMP Gateway",
   "action": {
     "default_popup": "popup.html"
   },
   "permissions": [
-    "activeTab",
     "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:8765/*"
   ]
 }
