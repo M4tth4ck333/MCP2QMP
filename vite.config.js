@@ -1,25 +1,36 @@
 import { defineConfig } from 'vite';
 import preact from '@preact/preset-vite';
-import { resolve } from 'path';
+import { viteStaticCopy } from 'vite-plugin-static-copy';
+import { resolve, dirname } from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
 export default defineConfig({
-  plugins: [preact()],
+  root: resolve(__dirname, 'extension'),
+  publicDir: false,
+  plugins: [
+    preact(),
+    viteStaticCopy({
+      targets: [
+        { src: 'manifest.json', dest: '.' },
+      ],
+    }),
+  ],
   build: {
-    // Verhindert das Leeren des dist-Ordners, falls du mehrere Build-Steps hast (optional)
     emptyOutDir: true,
-    outDir: 'dist',
+    outDir: resolve(__dirname, 'dist'),
     rollupOptions: {
-      // Hier kannst du alle Einstiegspunkte deiner Extension definieren (Popup, Background, Content-Scripts)
       input: {
-        popup: resolve(__dirname, 'popup.html'),
-        // background: resolve(__dirname, 'src/background.js'),
+        popup: resolve(__dirname, 'extension/popup.html'),
+        // background: resolve(__dirname, 'extension/background.js'),
       },
       output: {
-        // Erzwingt feste Dateinamen ohne kryptische Hashes für die Manifest.json
         entryFileNames: '[name].js',
         chunkFileNames: '[name].js',
-        assetFileNames: '[name].[ext]'
-      }
-    }
-  }
+        assetFileNames: '[name].[ext]',
+      },
+    },
+  },
 });
