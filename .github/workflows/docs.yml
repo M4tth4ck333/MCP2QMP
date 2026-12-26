@@ -1,36 +1,18 @@
-name: Build MCP2QMP cffi Module
+[build-system]
+requires = ["setuptools>=68", "wheel", "cffi>=1.16"]
+build-backend = "setuptools.build_meta"
 
-on:
-  push:
-    branches: [ main ]
-  pull_request:
+[project]
+name = "mcp2qmp"
+version = "0.1.0"
+description = "Bridging Model Context Protocol (MCP) with QEMU Monitor Protocol (QMP) via cffi"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = ["cffi>=1.16"]
 
-jobs:
-  build-cffi:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+[tool.setuptools.packages.find]
+where = ["src"]
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-          cache: "pip"
-
-      - name: Install build & test dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install cffi setuptools wheel build pytest
-
-      - name: Build & install editable module
-        run: |
-          pip install --no-build-isolation -e .
-
-      - name: Build wheel
-        run: |
-          python -m build --wheel
-
-      - name: Run tests
-        run: |
-          pytest
+[tool.setuptools.package-data]
+mcp2qmp = ["native/*.h", "native/*.c"]
