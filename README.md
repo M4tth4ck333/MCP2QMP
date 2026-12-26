@@ -1,8 +1,8 @@
 ## MCP2QMP
 
-#[![Python Version](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
-#[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-#[![Status](https://img.shields.io/badge/status-active-success.svg)]()
+[![Python Version](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Status](https://img.shields.io/badge/status-active-success.svg)]()
 
 > **Bridging Model Context Protocol (MCP) with QEMU Monitor Protocol (QMP).**  
 > Steuere virtuelle Maschinen und inspiziere QEMU-Zustände über eine Python-native Dunder-DSL, JSONPath-Abfragen und geplante ORM-Strukturen – ohne repetitives JSON-Boilerplate.
