@@ -1,13 +1,32 @@
-MCP2QMP/
-├── pyproject.toml
-├── src/
-│   └── MCP2QMP/
-│       ├── __init__.py
-│       ├── client.py          # MCPQMPClient, QMPPathProxy, query_path, vm
-│       ├── _qmp_cffi_build.py # cffi.FFI().set_source(...)
-│       └── native/
-│           ├── qmp_bridge.h
-│           └── qmp_bridge.c
-└── .github/
-    └── workflows/
-        └── wheel-and-test.yml
+[build-system]
+requires = ["setuptools>=68", "wheel", "cffi>=1.16"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcp2qmp"
+version = "0.1.0"
+description = "Bridging Model Context Protocol (MCP) with QEMU Monitor Protocol (QMP) via cffi"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [
+  { name = "Jan Schroeder" }
+]
+dependencies = [
+  "cffi>=1.16",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "build>=1.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+mcp2qmp = ["native/*.h", "native/*.c"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
