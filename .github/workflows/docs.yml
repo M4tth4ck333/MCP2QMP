@@ -1,14 +1,12 @@
-name: Deploy Sphinx Docs to GitHub Pages
+name: Build MCP2QMP cffi Module
 
 on:
   push:
     branches: [ main ]
-
-permissions:
-  contents: write
+  pull_request:
 
 jobs:
-  build-and-deploy:
+  build-cffi:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -17,19 +15,22 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-          cache: 'pip'
+          python-version: "3.11"
+          cache: "pip"
 
-      - name: Install dependencies
+      - name: Install build & test dependencies
         run: |
-          pip install sphinx furo myst-parser
+          python -m pip install --upgrade pip
+          pip install cffi setuptools wheel build pytest
 
-      - name: Build HTML
+      - name: Build & install editable module
         run: |
-          sphinx-build -b html docs/source docs/build/html
+          pip install --no-build-isolation -e .
 
-      - name: Deploy to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v3
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./docs/build/html
+      - name: Build wheel
+        run: |
+          python -m build --wheel
+
+      - name: Run tests
+        run: |
+          pytest
