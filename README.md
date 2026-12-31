@@ -5,11 +5,21 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/status-active-success.svg)]()
 
+=======================================================================================
 > **Bridging Model Context Protocol (MCP) with QEMU Monitor Protocol (QMP).**  
 > Steuere virtuelle Maschinen, Emulations-Targets und Runtime-Zustände über `MCPQMPClient`, eine Dunder-DSL (`client.q...`)
 > Pfadabfragen, `QMPLease`-Fenster und optionale Native-/Socket-Transporte – ohne repetitives JSON-Boilerplate.
 
----
+Chrome Extension (Preact) / Colab
+        │
+        ▼
+MCP-Context-Forge (mcpgateway :4444)   <── Base Enumeration (tools/list, Virtual Server)
+        │
+        ├──► MCP2QMP Function Wrapper      <── Schema-Validierung + QMPLease
+        │         ├──► MCPQMPClient (UNIX / VSOCK / cffi)
+        │         └──► EmulationIterator (8→16→32-bit, VM)
+        └──► Weitere MCP / REST / gRPC Backends
+=======================================================================================
 
 ## Architektur & Funktionsweise
 
