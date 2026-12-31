@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "MCP2QMP Colab Bridge",
+  "name": "MCP2QMP ContextForge Bridge",
   "version": "0.1.0",
-  "description": "Preact Chrome Extension für MCP2QMP Dunder-DSL und QEMU QMP Gateway",
+  "description": "Preact Chrome Extension für MCP2QMP Dunder-DSL und MCP-Context-Forge Gateway (:4444)",
   "action": {
     "default_popup": "popup.html"
   },
@@ -10,6 +10,7 @@
     "storage"
   ],
   "host_permissions": [
-    "http://127.0.0.1:8765/*"
+    "http://127.0.0.1:4444/*",
+    "http://localhost:4444/*"
   ]
 }
