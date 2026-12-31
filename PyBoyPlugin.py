@@ -1,74 +1,80 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Any
+from dataclasses import dataclass, field
+from typing import Any, Callable, Iterable, Iterator
 
 
-class PyBoyGameWrapperBase:
-    """Minimale Basisklasse für lokale Tests ohne hartes PyBoy-Runtime-Binding."""
+@dataclass(frozen=True)
+class EmulationTarget:
+    name: str
+    backend: str
+    bit_width: int | None
+    arch: str
+    capabilities: tuple[str, ...] = ()
+    meta: dict[str, Any] = field(default_factory=dict)
 
-    def tick(self, frames: int = 1, *, render: bool = True) -> bool:
-        raise NotImplementedError
-
-
-class BLETransportMixin:
-    """Marker-/Transport-Mixin für BTLE/Bleak-nahe Capability-Erkennung."""
-
-    async def notify(self, characteristic_uuid: str, payload: bytes) -> None:
-        raise NotImplementedError
-
-
-class GameControllerBase:
-    """Eingabe-Schnittstelle für Gamepad-/JoyShock-Mappings."""
-
-    def press(self, button: str, *, hold_frames: int = 1) -> None:
-        raise NotImplementedError
+    @property
+    def sort_key(self) -> tuple[int, int, str]:
+        # None (VM-Abstraktionen wie ScummVM) ans Ende schieben
+        if self.bit_width is None:
+            return (1, 0, self.name)
+        return (0, self.bit_width, self.name)
 
 
-@dataclass
-class QMPFrameState:
-    frame: int
-    running: bool
-    last_button: str | None = None
+DEFAULT_TARGETS: tuple[EmulationTarget, ...] = (
+    EmulationTarget("pyboy", "PyBoyTestPlugin", 8, "sm83-8bit", ("tick", "qmp_hook")),
+    EmulationTarget("sameboy", "SameBoy", 8, "sm83-8bit", ("tick", "accuracy")),
+    EmulationTarget("snes", "Libretro/SNES", 16, "65c816-16bit", ("frame",)),
+    EmulationTarget("amiga", "FS-UAE/Amiga", 16, "m68k-16/32", ("adf", "uae")),
+    EmulationTarget("ppsspp", "PPSSPP", 32, "mips-allegrex-32bit", ("jit", "savestate")),
+    EmulationTarget("dolphin", "Dolphin", 32, "ppc-32/64-paired", ("gc", "wii", "jit")),
+    EmulationTarget("scummvm", "ScummVM", None, "vm-engine", ("scripts", "saves")),
+)
 
 
-class PyBoyTestPlugin(PyBoyGameWrapperBase, BLETransportMixin, GameControllerBase):
-    """Test-Plugin für PyBoy + BTLE + GameController + Async-I/O + MCP2QMP-Hooks."""
+class EmulationIterator:
+    """Iteriert Emulations-Targets aufsteigend nach Bit-Breite."""
 
-    def __init__(self, rom_path: str, *, qmp_socket: str | None = None) -> None:
-        self.rom_path = rom_path
-        self.qmp_socket = qmp_socket
-        self.pyboy: Any = None
-        self.state = QMPFrameState(frame=0, running=False)
-        self._queue: list[str] = []
+    def __init__(
+        self,
+        targets: Iterable[EmulationTarget] = DEFAULT_TARGETS,
+        *,
+        include_vm: bool = True,
+        max_bits: int | None = None,
+    ) -> None:
+        filtered: list[EmulationTarget] = []
+        for t in targets:
+            if t.bit_width is None and not include_vm:
+                continue
+            if max_bits is not None and t.bit_width is not None and t.bit_width > max_bits:
+                continue
+            filtered.append(t)
 
-    def start(self) -> None:
-        self.state.running = True
+        self._targets: list[EmulationTarget] = sorted(filtered, key=lambda t: t.sort_key)
+        self._index: int = 0
 
-    def stop(self) -> None:
-        self.state.running = False
+    def __iter__(self) -> Iterator[EmulationTarget]:
+        self._index = 0
+        return self
 
-    def press(self, button: str, *, hold_frames: int = 1) -> None:
-        self.state.last_button = button
-        self._queue.extend([button] * max(1, hold_frames))
+    def __next__(self) -> EmulationTarget:
+        if self._index >= len(self._targets):
+            raise StopIteration
+        item = self._targets[self._index]
+        self._index += 1
+        return item
 
-    def tick(self, frames: int = 1, *, render: bool = True) -> bool:
-        if not self.state.running:
-            return False
-        self.state.frame += max(1, frames)
-        if self._queue:
-            self._queue.pop(0)
-        return True
+    def reset(self) -> None:
+        self._index = 0
 
-    def snapshot(self) -> dict[str, Any]:
-        return {
-            "rom": self.rom_path,
-            "qmp_socket": self.qmp_socket,
-            "frame": self.state.frame,
-            "running": self.state.running,
-            "queued_inputs": len(self._queue),
-            "last_button": self.state.last_button,
-        }
+    def by_bit_width(self) -> dict[int | None, list[EmulationTarget]]:
+        buckets: dict[int | None, list[EmulationTarget]] = {}
+        for t in self._targets:
+            buckets.setdefault(t.bit_width, []).append(t)
+        return buckets
 
-    async def notify(self, characteristic_uuid: str, payload: bytes) -> None:
-        _ = (characteristic_uuid, payload)
+    def dispatch(
+        self,
+        runner: Callable[[EmulationTarget], Any],
+    ) -> list[tuple[str, Any]]:
+        return [(t.name, runner(t)) for t in self]
