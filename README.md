@@ -1,24 +1,84 @@
 ## MCP2QMP
 
 [![Python Version](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
-[![CFFI](https://img.shields.io/badge/native-cffi%20out--of--line-informational.svg)](https://cffi.readthedocs.io/)
+[![Transport](https://img.shields.io/badge/transport-unix%20%7C%20vsock%20%7C%20cffi-informational.svg)](https://cffi.readthedocs.io/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/status-active-success.svg)]()
 
 > **Bridging Model Context Protocol (MCP) with QEMU Monitor Protocol (QMP).**  
-> Steuere virtuelle Maschinen und inspiziere QEMU-Zustände über ein native-kompiliertes Python-Modul (`cffi`), eine Dunder-DSL, JSONPath-Abfragen und geplante ORM-Strukturen – ohne repetitives JSON-Boilerplate.
+> Steuere virtuelle Maschinen, Emulations-Targets und Runtime-Zustände über `MCPQMPClient`, eine Dunder-DSL (`client.q...`), Pfadabfragen, `QMPLease`-Fenster und optionale Native-/Socket-Transporte – ohne repetitives JSON-Boilerplate.
 
 ---
 
 ## Architektur & Funktionsweise
 
-`MCP2QMP` kombiniert einen schlanken C-Socket-/QMP-Bridge (`MCP2QMP._qmp_native`, gebaut per `cffi` Out-of-Line API Mode) mit einer Python-Schicht für Aufrufer wie MCP-Clients, Agenten oder lokale Skripte.
+`MCP2QMP` trennt **Protokoll-/Pfad-Schicht**, **Transport-Adapter** und **Target-Plugins**. Statt an ein einzelnes Backend (nur `cffi` oder nur `pychromecast`) gekoppelt zu sein, lassen sich UNIX-Sockets, `AF_VSOCK`, FD-Passing, Mock-Transporte und optional `MCP2QMP._qmp_native` (`cffi` Out-of-Line) austauschen.
 
 ```mermaid
 graph TD
-    A[MCP Client / Agent / Script] -->|Dunder DSL / query_path| B(MCPQMPClient)
-    B -->|cffi Bridge| C[_qmp_native / qmp_bridge.c]
-    C -->|QMP JSON Commands| D[(QEMU QMP Socket)]
-    D -->|Zustandsdaten & Events| C
-    C --> B
-    B -->|Python-Objekte / Werte| A
+    A[MCP Client / Agent / Script] -->|Dunder DSL / query_path / Lease| B(MCPQMPClient)
+    B -->|Transport Interface| C1[Unix / VSOCK / FD Socket]
+    B -.->|Optional Fast-Path| C2[_qmp_native / cffi]
+    C1 -->|QMP JSON + Events| D[(QEMU QMP Socket)]
+    C2 -->|QMP JSON + Events| D
+    B --> E[EmulationIterator & PyBoyTestPlugin]
+    E -->|Snapshots / BLE / Inputs| B
+    B --> F[DOM / AST / ORM Export]
+```
+
+---
+
+## Kernbausteine
+
+- **`MCPQMPClient` & `QMPPathProxy`**: Dunder-Pfad-DSL (`client.q.status()`), `id`-Korrelation, Event-Demux (`{"event": ...}`) und `QMPLease` (`ttl_s`, `max_batch`, `renew()`).
+- **Transport-Schicht**: Standard-UNIX-Socket ohne CFFI-Zwang, injizierbarer `transport`-Hook für Tests sowie optionaler `cffi`-Bridge-Pfad.
+- **Emulations-Iterator (`EmulationIterator`)**: Sortiert Targets nach Bit-Breite (`pyboy`, `sameboy` → `snes`, `amiga` → `ppsspp`, `dolphin` → `scummvm` als VM-Engine).
+- **Plugin-Hooks (`PyBoyTestPlugin`)**: Entkoppelte Test- und Bridge-Schnittstelle für Frame-Ticks, Controller-Queues und BTLE-Notifications.
+
+---
+
+## Schnellstart
+
+```python
+from mcp_qmp import MCPQMPClient, QMPLease
+
+client = MCPQMPClient(
+    "/tmp/qmp.sock",
+    lease=QMPLease(server="srv-qemu2mcp", ttl_s=30.0, max_batch=64),
+)
+status = client.q.status()
+print(status["path"], status["value"])
+```
+
+### Bit-breiten-sortierter Emulations-Durchlauf
+
+```python
+from mcp_qmp.emulation import EmulationIterator
+
+for target in EmulationIterator(include_vm=True):
+    print(target.bit_width, target.name, target.arch)
+```
+
+---
+
+## Projektstruktur (Zielbild)
+
+```text
+MCP2QMP/
+├── src/mcp_qmp/
+│   ├── client.py          # MCPQMPClient, QMPPathProxy, QMPLease
+│   ├── emulation.py       # EmulationTarget, EmulationIterator
+│   ├── plugins/
+│   │   └── pyboy_plugin.py
+│   └── transports/        # unix, vsock, fd, optional cffi bridge
+├── tests/
+├── README.md
+└── LICENSE
+```
+
+## Roadmap
+
+- [ ] Persistente Socket-Session mit Reader-Loop & Event-Queue
+- [ ] Vollständiger JSONPath-Resolver statt Basis-Pfad-Lookup
+- [ ] MCP-Server-Adapter (`list_tools` / `call_tool` / `read_resource`)
+- [ ] `DOM2ORM2OOP`-Serialisierung für Traces und Snapshots
