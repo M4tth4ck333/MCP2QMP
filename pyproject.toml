@@ -1,22 +1,24 @@
 [build-system]
-requires = ["setuptools>=68", "wheel", "cffi>=1.16"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "mcp2qmp"
 version = "0.1.0"
-description = "Bridging Model Context Protocol (MCP) with QEMU Monitor Protocol (QMP) via cffi"
+description = "Bridging Model Context Protocol (MCP) with QEMU Monitor Protocol (QMP) via Socket, ContextForge & optional cffi"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
+license-files = ["LICENSE"]
 authors = [
   { name = "Jan Schroeder" }
 ]
-dependencies = [
-  "cffi>=1.16",
-]
+dependencies = []
 
 [project.optional-dependencies]
+native = [
+  "cffi>=1.16",
+]
 dev = [
   "pytest>=8.0",
   "build>=1.0",
