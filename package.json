@@ -1,15 +1,21 @@
 {
   "name": "mcp2qmp-context-forge-extension",
+  "private": true,
   "version": "1.0.0",
-  "description": "Unified Workspace: Preact Chrome Extension & MCP2QMP Context Forge Gateway",
+  "description": "Unified Workspace: Preact Chrome Extension & MCP2QMP Context Forge Gateway (:4444)",
   "type": "module",
   "engines": {
     "node": ">=20.0.0"
   },
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "gateway:start": "python3 -m mcp_context_forge.gateway --config ./config/gateway.yaml"
+    "dev": "vite --config extension/vite.config.js",
+    "build": "vite build --config extension/vite.config.js",
+    "ext:dev": "vite --config extension/vite.config.js",
+    "ext:build": "vite build --config extension/vite.config.js",
+    "gateway:start": "PYTHONPATH=src python3 -m mcpgateway --config ./config/gateway.yaml",
+    "test:py": "PYTHONPATH=src pytest -q",
+    "gallery:check": "npm --prefix external/pyxel-user-examples run check",
+    "gallery:archive-check": "python3 external/pyxel-user-examples/scripts/archive_apps.py --check"
   },
   "dependencies": {
     "preact": "^10.20.0"
