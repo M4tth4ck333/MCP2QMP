@@ -5,26 +5,26 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Status](https://img.shields.io/badge/status-active-success.svg)]()
 
-=======================================================================================
 > **Bridging Model Context Protocol (MCP) with QEMU Monitor Protocol (QMP).**  
-> Steuere virtuelle Maschinen, Emulations-Targets und Runtime-Zustände über `MCPQMPClient`, eine Dunder-DSL (`client.q...`)
-> Pfadabfragen, `QMPLease`-Fenster und optionale Native-/Socket-Transporte – ohne repetitives JSON-Boilerplate.
+> Steuere virtuelle Maschinen, Emulations-Targets und Runtime-Zustände über `MCPQMPClient`, eine Dunder-DSL (`client.q...`), Pfadabfragen, `QMPLease`-Fenster und optionale Native-/Socket-Transporte – ohne repetitives JSON-Boilerplate.
 
-        Chrome Extension (Preact) / Colab
-                │
-                ▼
-        MCP-Context-Forge (mcpgateway :4444)   <── Base Enumeration (tools/list, Virtual Server)
-                │
-                ├──► MCP2QMP Function Wrapper      <── Schema-Validierung + QMPLease
-                │         ├──► MCPQMPClient (UNIX / VSOCK / cffi)
-                │         └──► EmulationIterator (8→16→32-bit, VM)
-                └──► Weitere MCP / REST / gRPC Backends
-=======================================================================================
+```text
+Chrome Extension (Preact) / Colab
+        │
+        ▼
+MCP-Context-Forge (mcpgateway :4444)   <── Base Enumeration (tools/list, Virtual Server)
+        │
+        ├──► MCP2QMP Function Wrapper      <── Schema-Validierung + QMPLease
+        │         ├──► MCPQMPClient (UNIX / VSOCK / cffi)
+        │         └──► EmulationIterator (8→16→32-bit, VM)
+        └──► Weitere MCP / REST / gRPC Backends
+```
+
+---
 
 ## Architektur & Funktionsweise
 
-`MCP2QMP` trennt **Protokoll-/Pfad-Schicht**, **Transport-Adapter** und **Target-Plugins**. Statt an ein einzelnes Backend (nur `cffi` oder nur `pychromecast`)
-gekoppelt zu sein, lassen sich UNIX-Sockets, `AF_VSOCK`, FD-Passing, Mock-Transporte und optional `MCP2QMP._qmp_native` (`cffi` Out-of-Line) austauschen.
+`MCP2QMP` trennt **Protokoll-/Pfad-Schicht**, **Transport-Adapter** und **Target-Plugins**. Statt an ein einzelnes Backend (nur `cffi` oder nur `pychromecast`) gekoppelt zu sein, lassen sich UNIX-Sockets, `AF_VSOCK`, FD-Passing, Mock-Transporte und optional `MCP2QMP._qmp_native` (`cffi` Out-of-Line) austauschen.
 
 ```mermaid
 graph TD
@@ -44,53 +44,59 @@ graph TD
 
 - **`MCPQMPClient` & `QMPPathProxy`**: Dunder-Pfad-DSL (`client.q.status()`), `id`-Korrelation, Event-Demux (`{"event": ...}`) und `QMPLease` (`ttl_s`, `max_batch`, `renew()`).
 - **Transport-Schicht**: Standard-UNIX-Socket ohne CFFI-Zwang, injizierbarer `transport`-Hook für Tests sowie optionaler `cffi`-Bridge-Pfad.
+- **MCP-Context-Forge-Wrapper**: Typisierte Function-Wrapper (`mcp2qmp.enumerate_emulators`, `mcp2qmp.query_path`, `mcp2qmp.lease_state`) für Base Enumeration ohne offenen QMP-Passthrough.
 - **Emulations-Iterator (`EmulationIterator`)**: Sortiert Targets nach Bit-Breite (`pyboy`, `sameboy` → `snes`, `amiga` → `ppsspp`, `dolphin` → `scummvm` als VM-Engine).
 - **Plugin-Hooks (`PyBoyTestPlugin`)**: Entkoppelte Test- und Bridge-Schnittstelle für Frame-Ticks, Controller-Queues und BTLE-Notifications.
+- **Chrome Extension (MV3 / Preact)**: Schlankes Popup + Service-Worker gegen `127.0.0.1:4444` (`manifest.json`).
 
 ---
 
 ## Schnellstart
 
-```python
-from mcp_qmp import MCPQMPClient, QMPLease
-
-client = MCPQMPClient(
-    "/tmp/qmp.sock",
-    lease=QMPLease(server="srv-qemu2mcp", ttl_s=30.0, max_batch=64),
-)
-status = client.q.status()
-print(status["path"], status["value"])
-```
+        ```python
+        from mcp_qmp import MCPQMPClient, QMPLease
+        
+        client = MCPQMPClient(
+            "/tmp/qmp.sock",
+            lease=QMPLease(server="srv-qemu2mcp", ttl_s=30.0, max_batch=64),
+        )
+        status = client.q.status()
+        print(status["path"], status["value"])
+        ```
 
 ### Bit-breiten-sortierter Emulations-Durchlauf
-
-```python
-from mcp_qmp.emulation import EmulationIterator
-
-for target in EmulationIterator(include_vm=True):
-    print(target.bit_width, target.name, target.arch)
-```
-
----
+                
+                ```python
+                from mcp_qmp.emulation import EmulationIterator
+                
+                for target in EmulationIterator(include_vm=True):
+                    print(target.bit_width, target.name, target.arch)
+                ```
+                
+                ---
 
 ## Projektstruktur (Zielbild)
-
-```text
-MCP2QMP/
-├── src/mcp_qmp/
-│   ├── client.py          # MCPQMPClient, QMPPathProxy, QMPLease
-│   ├── emulation.py       # EmulationTarget, EmulationIterator
-│   ├── plugins/
-│   │   └── pyboy_plugin.py
-│   └── transports/        # unix, vsock, fd, optional cffi bridge
-├── tests/
-├── README.md
-└── LICENSE
-```
+                
+                ```text
+                MCP2QMP/
+                ├── src/mcp_qmp/
+                │   ├── client.py          # MCPQMPClient, QMPPathProxy, QMPLease
+                │   ├── emulation.py       # EmulationTarget, EmulationIterator
+                │   ├── forge_tools.py     # Function-Wrapper für MCP-Context-Forge
+                │   ├── plugins/
+                │   │   └── pyboy_plugin.py
+                │   └── transports/        # unix, vsock, fd, optional cffi bridge
+                ├── extension/
+                │   ├── manifest.json      # MV3-Config für ContextForge (:4444)
+                │   └── popup.html
+                ├── tests/
+                ├── README.md
+                └── LICENSE
+                ```
 
 ## Roadmap
 
 - [ ] Persistente Socket-Session mit Reader-Loop & Event-Queue
 - [ ] Vollständiger JSONPath-Resolver statt Basis-Pfad-Lookup
-- [ ] MCP-Server-Adapter (`list_tools` / `call_tool` / `read_resource`)
+- [ ] MCP-Context-Forge-Registrierung (`list_tools` / `call_tool` / `read_resource`)
 - [ ] `DOM2ORM2OOP`-Serialisierung für Traces und Snapshots
