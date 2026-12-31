@@ -24,9 +24,16 @@ def _resolve_simple_path(data: Any, path: str) -> Any:
             if buf:
                 tokens.append(buf)
                 buf = ""
-            end = path.index("]", i + 1)
+            end = path.find("]", i + 1)
+            if end == -1:
+                return None
             raw_idx = path[i + 1 : end].strip("'\"")
-            tokens.append(int(raw_idx) if raw_idx.isdigit() else raw_idx)
+            if raw_idx.isdigit():
+                tokens.append(int(raw_idx))
+            elif raw_idx.startswith("-") and raw_idx[1:].isdigit():
+                tokens.append(int(raw_idx))
+            else:
+                tokens.append(raw_idx)
             i = end
         else:
             buf += ch
@@ -35,8 +42,11 @@ def _resolve_simple_path(data: Any, path: str) -> Any:
         tokens.append(buf)
 
     for tok in tokens:
-        if isinstance(tok, int) and isinstance(cur, list) and tok < len(cur):
-            cur = cur[tok]
+        if isinstance(tok, int) and isinstance(cur, list):
+            if -len(cur) <= tok < len(cur):
+                cur = cur[tok]
+            else:
+                return None
         elif isinstance(cur, dict) and tok in cur:
             cur = cur[tok]
         else:
@@ -90,10 +100,16 @@ class QMPPathProxy:
             sub = f"['{escaped}']"
         return QMPPathProxy(client, f"{path}{sub}")
 
-    def __call__(self, *, command: str = "query-status", **kwargs: Any) -> Any:
+    def __call__(
+        self,
+        *,
+        qmp_command: str = "query-status",
+        auto_renew: bool = False,
+        **kwargs: Any,
+    ) -> Any:
         client = object.__getattribute__(self, "_client")
         path = object.__getattribute__(self, "_path")
-        return client.query_path(path, command=command, **kwargs)
+        return client.query_path(path, command=qmp_command, auto_renew=auto_renew, **kwargs)
 
     def __repr__(self) -> str:
         path = object.__getattribute__(self, "_path")
@@ -105,17 +121,22 @@ class MCPQMPClient:
         self,
         socket_path: str,
         *,
+        target: str | None = None,
         timeout_s: float = 5.0,
         lease: QMPLease | None = None,
         transport: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
         on_event: Callable[[dict[str, Any]], None] | None = None,
     ) -> None:
         self.socket_path = socket_path
+        self.target = target
         self.timeout_s = timeout_s
         self.lease = lease or QMPLease()
         self._transport = transport
         self._on_event = on_event
         self._seq = 0
+        self._sock: socket.socket | None = None
+        self._buf = bytearray()
+        self._handshake_done = False
 
     def _next_id(self) -> str:
         self._seq += 1
@@ -142,42 +163,98 @@ class MCPQMPClient:
             if expected_id is None or msg.get("id") == expected_id:
                 return msg
 
-    def execute_raw(self, cmd_dict: dict[str, Any], *, auto_renew: bool = False) -> dict[str, Any]:
+    def _ensure_socket(self) -> socket.socket:
+        if self._sock is not None:
+            return self._sock
+
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.settimeout(self.timeout_s)
+        try:
+            sock.connect(self.socket_path)
+            self._buf.clear()
+            self._recv_json_line(sock, self._buf)  # greeting
+
+            caps_id = self._next_id()
+            sock.sendall((json.dumps({"execute": "qmp_capabilities", "id": caps_id}) + "\n").encode("utf-8"))
+            caps_resp = self._recv_response(sock, self._buf, caps_id)
+            if "error" in caps_resp:
+                raise RuntimeError(f"qmp_capabilities failed: {caps_resp['error']}")
+        except Exception:
+            sock.close()
+            raise
+
+        self._sock = sock
+        self._handshake_done = True
+        return sock
+
+    def close(self) -> None:
+        if self._sock is not None:
+            try:
+                self._sock.close()
+            finally:
+                self._sock = None
+                self._handshake_done = False
+                self._buf.clear()
+
+    def execute_raw(
+        self,
+        cmd_dict: dict[str, Any],
+        *,
+        auto_renew: bool = False,
+    ) -> dict[str, Any]:
         if auto_renew and self.lease.expired():
             self.lease.renew()
         self.lease.consume(1)
 
         payload = dict(cmd_dict)
         req_id = payload.setdefault("id", self._next_id())
+        if self.target is not None:
+            payload.setdefault("_target", self.target)
 
         if self._transport is not None:
-            return self._transport(payload)
+            resp = self._transport(payload)
+            if "error" in resp:
+                raise RuntimeError(f"QMP command {payload.get('execute')} failed: {resp['error']}")
+            return resp
 
-        buf = bytearray()
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-            s.settimeout(self.timeout_s)
-            s.connect(self.socket_path)
-            self._recv_json_line(s, buf)  # greeting
+        try:
+            sock = self._ensure_socket()
+            sock.sendall((json.dumps(payload) + "\n").encode("utf-8"))
+            resp = self._recv_response(sock, self._buf, req_id)
+        except Exception:
+            self.close()
+            raise
 
-            caps_id = self._next_id()
-            s.sendall((json.dumps({"execute": "qmp_capabilities", "id": caps_id}) + "\n").encode("utf-8"))
-            caps_resp = self._recv_response(s, buf, caps_id)
-            if "error" in caps_resp:
-                raise RuntimeError(f"qmp_capabilities failed: {caps_resp['error']}")
+        if "error" in resp:
+            raise RuntimeError(f"QMP command {payload.get('execute')} failed: {resp['error']}")
+        return resp
 
-            s.sendall((json.dumps(payload) + "\n").encode("utf-8"))
-            return self._recv_response(s, buf, req_id)
-
-    def query_path(self, jspath: str, *, command: str = "query-status", **kwargs: Any) -> Any:
+    def query_path(
+        self,
+        jspath: str,
+        *,
+        command: str = "query-status",
+        auto_renew: bool = False,
+        **kwargs: Any,
+    ) -> Any:
         payload: dict[str, Any] = {"execute": command}
         if kwargs:
             payload["arguments"] = kwargs
-        raw = self.execute_raw(payload)
-        if "error" in raw:
-            raise RuntimeError(f"QMP command {command} failed: {raw['error']}")
+        raw = self.execute_raw(payload, auto_renew=auto_renew)
         data = raw.get("return", raw)
-        return {"path": jspath, "value": _resolve_simple_path(data, jspath), "data": data}
+        return {
+            "path": jspath,
+            "target": self.target,
+            "value": _resolve_simple_path(data, jspath),
+            "data": data,
+        }
 
     @property
     def q(self) -> QMPPathProxy:
         return QMPPathProxy(self, "$")
+
+    def __enter__(self) -> MCPQMPClient:
+        return self
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.close()
