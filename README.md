@@ -6,13 +6,15 @@
 [![Status](https://img.shields.io/badge/status-active-success.svg)]()
 
 > **Bridging Model Context Protocol (MCP) with QEMU Monitor Protocol (QMP).**  
-> Steuere virtuelle Maschinen, Emulations-Targets und Runtime-Zustände über `MCPQMPClient`, eine Dunder-DSL (`client.q...`), Pfadabfragen, `QMPLease`-Fenster und optionale Native-/Socket-Transporte – ohne repetitives JSON-Boilerplate.
+> Steuere virtuelle Maschinen, Emulations-Targets und Runtime-Zustände über `MCPQMPClient`, eine Dunder-DSL (`client.q...`)
+> Pfadabfragen, `QMPLease`-Fenster und optionale Native-/Socket-Transporte – ohne repetitives JSON-Boilerplate.
 
 ---
 
 ## Architektur & Funktionsweise
 
-`MCP2QMP` trennt **Protokoll-/Pfad-Schicht**, **Transport-Adapter** und **Target-Plugins**. Statt an ein einzelnes Backend (nur `cffi` oder nur `pychromecast`) gekoppelt zu sein, lassen sich UNIX-Sockets, `AF_VSOCK`, FD-Passing, Mock-Transporte und optional `MCP2QMP._qmp_native` (`cffi` Out-of-Line) austauschen.
+`MCP2QMP` trennt **Protokoll-/Pfad-Schicht**, **Transport-Adapter** und **Target-Plugins**. Statt an ein einzelnes Backend (nur `cffi` oder nur `pychromecast`)
+gekoppelt zu sein, lassen sich UNIX-Sockets, `AF_VSOCK`, FD-Passing, Mock-Transporte und optional `MCP2QMP._qmp_native` (`cffi` Out-of-Line) austauschen.
 
 ```mermaid
 graph TD
