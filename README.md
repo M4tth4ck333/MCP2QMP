@@ -79,17 +79,34 @@ graph TD
                 
                 ```text
                 MCP2QMP/
-                ├── src/mcp_qmp/
-                │   ├── client.py          # MCPQMPClient, QMPPathProxy, QMPLease
-                │   ├── emulation.py       # EmulationTarget, EmulationIterator
-                │   ├── forge_tools.py     # Function-Wrapper für MCP-Context-Forge
-                │   ├── plugins/
-                │   │   └── pyboy_plugin.py
-                │   └── transports/        # unix, vsock, fd, optional cffi bridge
+                ├── .github/
+                │   └── workflows/
+                ├── .nvmrc
+                ├── pyproject.toml
+                ├── package.json
+                ├── config/
+                │   └── gateway.yaml                # MCP-Context-Forge (:4444)
+                ├── src/
+                │   └── mcp2qmp/
+                │       ├── __init__.py
+                │       ├── client.py               # MCPQMPClient, QMPPathProxy, QMPLease
+                │       ├── emulation.py            # FAV_BACKENDS, EmulationTarget, EmulationIterator
+                │       ├── forge_tools.py          # ContextForge-Wrapper (query_path, enumerate_emulators, lease_state)
+                │       ├── importers/
+                │       │   └── pyxel_gallery.py    # examples.yml & apps/manifest.yml aus external/pyxel-user-examples
+                │       └── plugins/
+                │           └── pyboy_plugin.py
                 ├── extension/
-                │   ├── manifest.json      # MV3-Config für ContextForge (:4444)
-                │   └── popup.html
+                │   ├── manifest.json               # MV3-Config für ContextForge (127.0.0.1:4444 / localhost:4444)
+                │   ├── popup.html
+                │   ├── vite.config.js
+                │   └── src/
+                │       ├── popup.jsx
+                │       └── background.js
+                ├── external/
+                │   └── pyxel-user-examples/        # Git-Submodule (eigene .venv / dist/)
                 ├── tests/
+                │   └── test_mcp_qmp.py
                 ├── README.md
                 └── LICENSE
                 ```
